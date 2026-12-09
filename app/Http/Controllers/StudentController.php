@@ -1,5 +1,4 @@
 <?php
-
 namespace App\Http\Controllers;
 
 use App\Models\Student;
@@ -8,67 +7,109 @@ use Illuminate\Validation\Rule;
 
 class StudentController extends Controller
 {
-public function index()
-{
-return view('student.list', [
-'students' => Student::all(),
-]);
-}
+    public function index()
+    {
+        return view('student.index');
+    }
 
-public function create()
-{
-return view('student.create');
-}
+    // Fetch student records, search, and paginate them.
+    public function data(Request $request)
+    {
+        $search = $request->input('search', '');
 
-public function store(Request $request)
-{
-$student = Student::create($request->validate($this->rules()));
+        $page = max(1, $request->integer('page', 1));
 
-return redirect()
-->route('students.index')
-->with('success', "Student {$student->name} created successfully!");
-}
+        $perPage = 10;
 
-public function show(Student $student)
-{
-return view('student.detail', ['student' => $student]);
-}
+        $query = Student::query();
 
-public function edit(Student $student)
-{
-return view('student.edit', ['student' => $student]);
+        // Search students by name.
+        if ($search !== '') {
+            $query->where('name', 'like', '%' . $search . '%');
+        }
 
-}
+        // Calculate pagination.
+        $totalStudents = (clone $query)->count();
 
-public function update(Request $request, Student $student)
-{
-$student->update($request->validate($this->rules($student)));
+        $lastPage = max(1, (int) ceil($totalStudents / $perPage));
 
-return redirect()
-->route('students.show', $student)
-->with('success', 'Student updated successfully!');
-}
+        $page = min($page, $lastPage);
 
-public function destroy(Student $student)
-{
-$student->delete();
+        // Retrieve only the records for the requested page.
+        $students = $query
+            ->orderBy('id')
+            ->skip(($page - 1) * $perPage)
+            ->take($perPage)
+            ->get();
 
-return redirect()
-->route('students.index')
-->with('success', 'Student deleted successfully!');
-}
+        return response()->json([
+            'students' => $students,
+            'current_page' => $page,
+            'last_page' => $lastPage,
+            'total' => $totalStudents,
+            'per_page' => $perPage,
+        ]);
+    }
 
-private function rules(?Student $student = null): array
-{
-return [
-'name' => 'required|string|max:255',
-'email' => [
-'required', 'email', 'max:255',
-Rule::unique('students')->ignore($student?->id),
-],
-'phone' => 'required|string|max:20',
-'address' => 'nullable|string|max:500',
-'date_of_birth' => 'nullable|date',
-];
-}
+    public function create()
+    {
+        return view('student.create');
+    }
+
+    public function store(Request $request)
+    {
+        $student = Student::create(
+            $request->validate($this->rules())
+        );
+
+        return redirect()
+            ->route('students.index')
+            ->with('success', "Student {$student->name} created successfully!");
+    }
+
+    public function show(Student $student)
+    {
+        return view('student.detail', ['student' => $student]);
+    }
+
+    public function edit(Student $student)
+    {
+        return view('student.edit', ['student' => $student]);
+    }
+
+    public function update(Request $request, Student $student)
+    {
+        $student->update(
+            $request->validate($this->rules($student))
+        );
+
+        return redirect()
+            ->route('students.show', $student)
+            ->with('success', 'Student updated successfully!');
+    }
+
+    public function destroy(Student $student)
+    {
+        $student->delete();
+
+        return redirect()
+            ->route('students.index')
+            ->with('success', 'Student deleted successfully!');
+    }
+
+    private function rules(?Student $student = null): array
+    {
+        return [
+            'name' => 'required|string|max:255',
+            'email' => [
+                'required',
+                'email',
+                'max:255',
+                Rule::unique('students')->ignore($student?->id),
+            ],
+            'phone' => 'required|string|max:20',
+            'address' => 'nullable|string|max:500',
+            'date_of_birth' => 'nullable|date',
+        ];
+    }
 }

@@ -11,21 +11,85 @@ use Illuminate\Validation\Rule;
 class CourseController extends Controller
 {
 
-public function index(Request $request)
+public function index()
 {
-    if ($request->user()->role === 'admin') {
+    $user = auth()->user();
 
-        $courses = Course::latest()->get();
-
-    } else {
-
-        $courses = $request->user()
-                           ->courses()
-                           ->latest()
-                           ->get();
-    }
+    $courses = $user->is_admin
+        ? Course::latest()->get()
+        : $user->courses()->latest()->get();
 
     return view('course.index', compact('courses'));
+}
+
+
+public function data(Request $request)
+{
+    // 1. Get search term
+    $search = $request->input('search', '');
+
+    // 2. Get requested page
+    $page = max(1, $request->integer('page', 1));
+
+    // 3. Set pagination size
+    $perPage = 10;
+
+    // 4. Create student query
+    $query = Student::query();
+
+    // 5. Search students
+    if (!empty($search)) {
+        $query->where(function ($q) use ($search) {
+            $q->where('name', 'like', '%' . $search . '%')
+              ->orWhere('email', 'like', '%' . $search . '%')
+              ->orWhere('phone', 'like', '%' . $search . '%');
+        });
+    }
+
+    // 6. Calculate total records
+    $totalStudents = $query->count();
+
+    // 7. Calculate last page
+    $lastPage = max(
+        1,
+        (int) ceil($totalStudents / $perPage)
+    );
+
+    // Prevent requesting a page beyond the last page
+    $page = min($page, $lastPage);
+
+    // 8. Retrieve only the requested records
+    $students = $query
+        ->orderBy('id')
+        ->skip(($page - 1) * $perPage)
+        ->take($perPage)
+        ->get();
+
+    // 9. Return JSON
+    return response()->json([
+        'students' => $students,
+        'current_page' => $page,
+        'last_page' => $lastPage,
+    ]);
+}
+
+
+
+public function search(Request $request)
+{
+    $search = $request->input('search', '');
+
+    $user = $request->user();
+
+    $courses = $user->is_admin
+        ? Course::query()
+        : $user->courses();
+
+    $courses->where('name', 'like', '%' . $search . '%');
+
+    return response()->json(
+        $courses->latest()->get()
+    );
 }
 
 

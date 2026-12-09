@@ -32,6 +32,13 @@
     </main>
 
     <x-footer />
-
+@stack('scripts')
 </body>
 </html>
+@push('scripts')
+<script>
+    console.log("Student page JavaScript is running!");
+
+    // Student search and pagination code
+</script>
+@endpush

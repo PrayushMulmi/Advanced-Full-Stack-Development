@@ -30,10 +30,23 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])
         ->name('logout');
 
+    Route::get(
+        "courses/search",
+        [CourseController::class, "search"]
+        )->name("courses.search");
+
     // Course routes
     Route::resource('courses', CourseController::class);
 
-    // Student routes
+    
+    // Student data endpoint for Fetch API
+    Route::get('/students/data', [StudentController::class, 'data'])
+        ->name('students.data');
+
+    // Student CRUD routes
     Route::resource('students', StudentController::class);
 
+
 });
+
+
